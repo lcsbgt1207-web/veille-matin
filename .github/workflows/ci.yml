@@ -34,7 +34,7 @@ jobs:
           from datetime import date; from pathlib import Path
           from veille.config import charger; from veille.render import ecrire_page, ecrire_accueil
           c = charger('config.yml'); ecrire_page(Path('/site'), c.personnes[0], date.today(), [], None, '05 h 00', 3); ecrire_accueil(Path('/site'), c.personnes)"
-          docker run -d --name smoke -p 8080:8080 -v site:/usr/share/nginx/html:ro --read-only --tmpfs /tmp veille-matin:ci
+          docker run -d --name smoke -p 8080:8080 -v site:/usr/share/nginx/html:ro -v logs:/logs --read-only --tmpfs /tmp veille-matin:ci
           ok=0
           for i in $(seq 1 30); do
             if curl -fsS -o /dev/null http://127.0.0.1:8080/health; then ok=1; break; fi
