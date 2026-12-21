@@ -16,7 +16,8 @@ def test_ecarte_les_articles_de_plus_de_24h():
 
 def test_ecarte_les_doublons_meme_titre():
     garde = filtrer([art("Faille critique !", 1), art("faille   critique", 3, "https://autre.fr")], MAINTENANT)
-    assert len(garde) == 1 and garde[0].lien == "https://ex.fr/a"
+    assert len(garde) == 1
+    assert garde[0].lien == "https://ex.fr/a"
 
 
 def test_trie_du_plus_recent_au_plus_ancien():
@@ -33,4 +34,6 @@ def test_lit_un_flux_rss():
     </channel></rss>"""
     arts = lire_flux(rss, "https://ex.fr/rss")
     assert len(arts) == 1
-    assert arts[0].titre == "Titre & test" and arts[0].source == "Mon flux" and arts[0].extrait == "Extrait"
+    assert arts[0].titre == "Titre & test"
+    assert arts[0].source == "Mon flux"
+    assert arts[0].extrait == "Extrait"

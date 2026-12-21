@@ -39,32 +39,34 @@ class Config:
     extra: dict = field(default_factory=dict)
 
 
+def _theme(i: int, tid: str, t: dict | None) -> Theme:
+    if not NOM_VALIDE.match(tid):
+        raise ValueError(f"Identifiant de thème invalide : {tid!r}")
+    t = t or {}
+    sources = [s for s in (t.get("sources") or []) if isinstance(s, str) and s.startswith("https://")]
+    couleur = t.get("couleur", COULEURS[i % len(COULEURS)])
+    if not COULEUR_VALIDE.match(str(couleur)):
+        raise ValueError(f"Couleur invalide pour {tid!r} : {couleur!r} (format #rrggbb)")
+    return Theme(tid, str(t.get("nom", tid)), sources, couleur)
+
+
+def _personne(pid: str, p: dict | None) -> Personne:
+    if not NOM_VALIDE.match(pid):
+        raise ValueError(f"Identifiant de personne invalide : {pid!r} (minuscules, chiffres, tirets)")
+    p = p or {}
+    themes = [_theme(i, tid, t) for i, (tid, t) in enumerate((p.get("themes") or {}).items())]
+    return Personne(
+        id=pid,
+        nom=p.get("nom", pid.capitalize()),
+        themes=themes,
+        sorties_paris=bool(p.get("sorties_paris", False)),
+        centres_interet_paris=str(p.get("centres_interet_paris", "")),
+    )
+
+
 def charger(chemin: str | Path) -> Config:
     brut = yaml.safe_load(Path(chemin).read_text(encoding="utf-8")) or {}
-    personnes = []
-    for pid, p in (brut.get("personnes") or {}).items():
-        if not NOM_VALIDE.match(pid):
-            raise ValueError(f"Identifiant de personne invalide : {pid!r} (minuscules, chiffres, tirets)")
-        p = p or {}
-        themes = []
-        for i, (tid, t) in enumerate((p.get("themes") or {}).items()):
-            if not NOM_VALIDE.match(tid):
-                raise ValueError(f"Identifiant de thème invalide : {tid!r}")
-            t = t or {}
-            sources = [s for s in (t.get("sources") or []) if isinstance(s, str) and s.startswith("https://")]
-            couleur = t.get("couleur", COULEURS[i % len(COULEURS)])
-            if not COULEUR_VALIDE.match(str(couleur)):
-                raise ValueError(f"Couleur invalide pour {tid!r} : {couleur!r} (format #rrggbb)")
-            themes.append(Theme(tid, str(t.get("nom", tid)), sources, couleur))
-        personnes.append(
-            Personne(
-                id=pid,
-                nom=p.get("nom", pid.capitalize()),
-                themes=themes,
-                sorties_paris=bool(p.get("sorties_paris", False)),
-                centres_interet_paris=str(p.get("centres_interet_paris", "")),
-            )
-        )
+    personnes = [_personne(pid, p) for pid, p in (brut.get("personnes") or {}).items()]
     g = brut.get("general") or {}
     return Config(
         personnes=personnes,

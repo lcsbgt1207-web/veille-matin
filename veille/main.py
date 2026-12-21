@@ -10,6 +10,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import collect, paris, render, summarize
+from .chemins import sur
 from .config import charger
 
 log = logging.getLogger("veille")
@@ -75,6 +76,8 @@ def run() -> None:
     ap.add_argument("--sortie", default=os.environ.get("VEILLE_SORTIE", "site"), type=Path)
     ap.add_argument("--une-fois", action="store_true", help="génère maintenant puis s'arrête")
     a = ap.parse_args()
+    racines = [os.getcwd(), "/app", "/site"]
+    a.config, a.sortie = sur(a.config, racines), sur(a.sortie, racines)
     if a.une_fois:
         generer(a.config, a.sortie)
     else:

@@ -5,10 +5,13 @@ Usage : python -m veille.stats [chemin du journal]
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
 from collections import defaultdict
 from datetime import datetime
+
+from .chemins import sur
 
 # Format « combined » : 1.2.3.4 - - [21/Dec/2026:07:12:03 +0100] "GET /lucas/ HTTP/1.1" 200 ...
 LIGNE = re.compile(r'\[(?P<date>[^\]]+)\] "GET /(?P<qui>[a-z0-9-]+)/(?:index\.html)?(?:\?[^ ]*)? HTTP/[\d.]+" (?P<code>\d{3})')
@@ -28,7 +31,7 @@ def compter(lignes) -> dict[str, dict[str, set]]:
 
 
 def main() -> None:
-    chemin = sys.argv[1] if len(sys.argv) > 1 else "/logs/access.log"
+    chemin = sur(sys.argv[1] if len(sys.argv) > 1 else "/logs/access.log", ["/logs", os.getcwd()])
     with open(chemin, encoding="utf-8", errors="replace") as f:
         res = compter(f)
     if not res:

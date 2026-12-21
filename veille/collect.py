@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import calendar
-import hashlib
 import logging
 import re
 from dataclasses import dataclass
@@ -32,8 +31,7 @@ def _nettoyer(texte: str, limite: int = 400) -> str:
 
 
 def _cle(a: Article) -> str:
-    titre = re.sub(r"\W+", "", a.titre.lower())
-    return hashlib.sha1(titre.encode()).hexdigest()
+    return re.sub(r"\W+", "", a.titre.lower())
 
 
 def _date(entree) -> datetime | None:

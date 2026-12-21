@@ -40,14 +40,18 @@ def test_enregistrement_avec_occurrences_et_prix():
          "url": "https://quefaire.paris.fr/1",
          "occurrences": "2026-12-19T20:00:00+01:00_2026-12-19T23:00:00+01:00;2026-12-25T20:00:00+01:00_2026-12-25T23:00:00+01:00"}
     x = depuis_enregistrement(r, LUNDI)
-    assert x.debut == datetime(2026, 12, 25, 20, 0, tzinfo=TZ) and x.prix == "15 €" and x.quand == "Ven. 20 h"
+    assert x.debut == datetime(2026, 12, 25, 20, 0, tzinfo=TZ)
+    assert x.prix == "15 €"
+    assert x.quand == "Ven. 20 h"
 
 
 def test_expo_longue_et_lien_non_https_ignore():
     r = {"title": "Grande expo", "price_type": "gratuit", "date_start": "2026-10-01T10:00:00+02:00",
          "date_end": "2027-01-04T18:00:00+01:00", "url": "javascript:x"}
     x = depuis_enregistrement(r, LUNDI)
-    assert x.prix == "Gratuit" and x.lien == "" and x.quand == "Jusqu'au 4/01"
+    assert x.prix == "Gratuit"
+    assert x.lien == ""
+    assert x.quand == "Jusqu'au 4/01"
 
 
 def test_evenement_passe_ignore():
