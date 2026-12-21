@@ -1,0 +1,53 @@
+# Réglages de la Veille du matin. Modifie ce fichier pour changer tes thèmes ou tes sources :
+# la page suivante en tient compte, sans toucher au code.
+# Seuls les flux en https:// sont lus. Reddit : ajoute .rss à l'adresse d'un subreddit.
+
+general:
+  heure: 5                     # heure de génération (fuseau ci-dessous)
+  fuseau: Europe/Paris
+  jours_historique: 3          # aujourd'hui + 2 jours précédents
+  modele_gemini: gemini-flash-latest
+
+personnes:
+  lucas:
+    nom: Lucas
+    sorties_paris: true
+    # Mots qui font remonter une sortie (dans le titre ou les catégories), séparés par des virgules.
+    centres_interet_paris: expo, exposition, musée, concert, bar, jazz, électro, manga, japon, jeu vidéo
+    themes:
+      cyber-info:
+        nom: Cyber et info
+        couleur: "#ff8a5c"
+        sources:
+          - https://www.cert.ssi.gouv.fr/feed/
+          - https://www.bleepingcomputer.com/feed/
+          - https://feeds.feedburner.com/TheHackersNews
+          - https://www.zataz.com/feed/
+          - https://www.reddit.com/r/netsec/.rss
+      ia:
+        nom: IA
+        couleur: "#f2c46d"
+        sources:
+          - https://huggingface.co/blog/feed.xml
+          - https://openai.com/news/rss.xml
+          - https://www.reddit.com/r/LocalLLaMA/.rss
+      politique:
+        nom: Politique
+        couleur: "#e8a0b4"
+        sources:
+          - https://www.francetvinfo.fr/politique.rss
+          - https://www.lemonde.fr/politique/rss_full.xml
+          - https://www.publicsenat.fr/rss.xml
+      animation-japonaise:
+        nom: Animation japonaise
+        couleur: "#ff9eb0"
+        sources:
+          - https://www.animenewsnetwork.com/all/rss.xml
+          - https://www.crunchyroll.com/news/rss
+          - https://www.reddit.com/r/anime/.rss
+
+  alexis:
+    nom: Alexis
+    sorties_paris: true
+    centres_interet_paris: ""
+    themes: {}                 # à remplir avec Alexis (même format que Lucas)

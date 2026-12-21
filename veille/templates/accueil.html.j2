@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Veille du matin</title>
+<style>{% include "_style.css.j2" %}.who{display:block;padding:22px 20px;margin:0 0 14px;color:var(--ink);text-decoration:none;font-size:22px;font-weight:800}</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<main>
+<header class="glass rise"><h1>Veille du matin</h1><p class="date">Choisis ta page</p></header>
+<div style="height:16px"></div>
+{% for p in personnes %}<a class="who glass rise" href="{{ p.id }}/">{{ p.nom }} ↗</a>{% endfor %}
+</main>
+</body>
+</html>

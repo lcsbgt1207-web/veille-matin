@@ -1,0 +1,45 @@
+services:
+  veille-matin:
+    build: .
+    image: veille-matin:local
+    container_name: veille-matin
+    restart: unless-stopped
+    # Écoute seulement en local sur omen : l'accès se fait via `tailscale serve`.
+    ports:
+      - "127.0.0.1:8095:8080"
+    volumes:
+      - site:/usr/share/nginx/html:ro
+      - logs:/logs
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  generateur:
+    build:
+      context: .
+      dockerfile: Dockerfile.generator
+    image: veille-matin-generateur:local
+    container_name: veille-matin-generateur
+    restart: unless-stopped
+    # Contient GEMINI_API_KEY=... (créé à la main sur omen, jamais dans Git). Sans lui : titres seuls.
+    env_file:
+      - path: .env.docker
+        required: false
+    volumes:
+      - site:/site
+      - logs:/logs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  site:
+  logs:
