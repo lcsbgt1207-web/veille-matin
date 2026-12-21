@@ -5,6 +5,7 @@ Projet de Lucas, déployé sur le serveur omen (Docker, Tailscale). Réponds en 
 ## Circuit de travail
 - Une demande = une branche = une pull request. Jamais de push direct sur `main`.
 - La CI (`build-and-smoke`) et SonarCloud doivent être verts avant fusion.
+- **Fusion automatique (autorisée par Lucas le 2026-12-21)** : Claude fusionne lui-même (squash) les PR qu'il a ouvertes, sans attendre de validation, quand toutes ces conditions sont réunies : CI et SonarCloud verts sur le dernier commit, aucun conflit, aucune remarque de relecture ouverte, et la description de la PR dit clairement ce qui n'a pas été testé. Claude ne fusionne **pas** : une PR qu'il n'a pas ouverte, une PR rouge ou en conflit, une PR qui touche à des secrets ou à des droits d'accès. Les fichiers système (voir ci-dessous) peuvent être fusionnés, mais restent à déployer à la main par Lucas : Claude le rappelle dans son message. Lucas peut retirer cette règle à tout moment, il suffit de supprimer cette ligne.
 - Le déploiement est automatique après fusion : un timer sur omen tire `main`, construit, vérifie la santé, revient en arrière si besoin.
 - Si une modification touche `Dockerfile*`, `docker-compose*.yml`, `deploy/`, `.github/` ou `.dockerignore`, **dis-le clairement dans la PR** : ces fichiers ne sont jamais déployés automatiquement, Lucas doit lancer `git pull && docker compose up -d --build` sur omen.
 

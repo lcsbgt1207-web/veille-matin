@@ -17,11 +17,20 @@ générateur ; la page suivante en tient compte.
 
 ## Première installation sur omen (une seule fois)
 
+En SSH sur omen, une seule commande (elle te demande ta clé Gemini sans l'afficher, construit,
+lance, puis publie la page par Tailscale) :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lcsbgt1207-web/veille-matin/main/install.sh | bash
+```
+
+Le script est dans [install.sh](install.sh) : relis-le avant de le lancer si tu veux. Il peut être
+relancé sans risque (il garde ta clé et met le code à jour). À la main, c'est l'équivalent de :
+
 ```bash
 git clone https://github.com/lcsbgt1207-web/veille-matin ~/veille-matin && cd ~/veille-matin
-cp .env.example .env.docker && chmod 600 .env.docker
-nano .env.docker                      # colle ta clé Gemini (https://aistudio.google.com/apikey)
-docker compose up -d --build          # la première page est générée tout de suite
+cp .env.example .env.docker && chmod 600 .env.docker && nano .env.docker   # ta clé Gemini
+docker compose up -d --build
 sudo tailscale serve --bg --https=8443 http://127.0.0.1:8095
 ```
 
