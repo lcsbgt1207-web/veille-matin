@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Tests (dans l'image Python du générateur)
+        run: |
+          docker run --rm -v "$PWD":/src -w /src python:3.13-slim sh -c \
+            "pip install -q --no-cache-dir --only-binary=:all: --require-hashes -r requirements-dev.lock && python -m pytest -q"
+
+      - name: Build des images
+        run: |
+          docker build -t veille-matin:ci .
+          docker build -t veille-matin-generateur:ci -f Dockerfile.generator .
+
+      - name: Test de fumée (le site répond sur /health et sert une page générée)
+        run: |
+          docker run --rm -v site:/site veille-matin-generateur:ci python -c "
+          from datetime import date; from pathlib import Path
+          from veille.config import charger; from veille.render import ecrire_page, ecrire_accueil
+          c = charger('config.yml'); ecrire_page(Path('/site'), c.personnes[0], date.today(), [], None, '05 h 00', 3); ecrire_accueil(Path('/site'), c.personnes)"
+          docker run -d --name smoke -p 8080:8080 -v site:/usr/share/nginx/html:ro -v logs:/logs --read-only --tmpfs /tmp veille-matin:ci
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/health; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs smoke | tail -20
+          [[ "$ok" == "1" ]]
+          curl -fsS http://127.0.0.1:8080/lucas/ | grep -q "Bonjour Lucas"

@@ -1,0 +1,11 @@
+.git
+.github
+deploy/*
+!deploy/nginx.conf
+.env
+.env.*
+__pycache__
+*.pyc
+node_modules
+README.md
+CLAUDE.md

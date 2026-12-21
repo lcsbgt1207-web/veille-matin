@@ -1,0 +1,88 @@
+"""Collecte des articles des flux RSS/Atom des dernières 24 h, sans doublons."""
+from __future__ import annotations
+
+import calendar
+import logging
+import re
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from html import unescape
+
+import feedparser
+import httpx
+
+log = logging.getLogger(__name__)
+UA = "veille-matin/1.0 (lecteur RSS personnel)"
+BALISES = re.compile(r"<[^>]+>")
+
+
+@dataclass
+class Article:
+    titre: str
+    lien: str
+    source: str
+    date: datetime
+    extrait: str = ""
+
+
+def _nettoyer(texte: str, limite: int = 400) -> str:
+    t = re.sub(r"\s+", " ", unescape(BALISES.sub(" ", texte or ""))).strip()
+    return t[:limite]
+
+
+def _cle(a: Article) -> str:
+    return re.sub(r"\W+", "", a.titre.lower())
+
+
+def _date(entree) -> datetime | None:
+    for champ in ("published_parsed", "updated_parsed"):
+        t = entree.get(champ)
+        if t:
+            return datetime.fromtimestamp(calendar.timegm(t), tz=timezone.utc)
+    return None
+
+
+def lire_flux(contenu: bytes, url: str) -> list[Article]:
+    flux = feedparser.parse(contenu)
+    nom = _nettoyer(flux.feed.get("title", "") if flux.get("feed") else "", 60) or httpx.URL(url).host
+    articles = []
+    for e in flux.entries:
+        d = _date(e)
+        lien = e.get("link", "")
+        if not d or not lien.startswith(("https://", "http://")):
+            continue
+        articles.append(
+            Article(_nettoyer(e.get("title", ""), 200), lien, nom, d, _nettoyer(e.get("summary", "")))
+        )
+    return articles
+
+
+def filtrer(articles: list[Article], maintenant: datetime, heures: int = 24, maximum: int = 25) -> list[Article]:
+    """Garde les articles récents, retire les doublons (même titre), du plus récent au plus ancien."""
+    limite = maintenant - timedelta(hours=heures)
+    vus, garde = set(), []
+    for a in sorted(articles, key=lambda a: a.date, reverse=True):
+        if not (limite <= a.date <= maintenant + timedelta(minutes=10)) or not a.titre:
+            continue
+        cle = _cle(a)
+        if cle in vus:
+            continue
+        vus.add(cle)
+        garde.append(a)
+    return garde[:maximum]
+
+
+def collecter(sources: list[str], maintenant: datetime, client: httpx.Client) -> list[Article]:
+    tous: list[Article] = []
+    for url in sources:
+        try:
+            r = client.get(url)
+            r.raise_for_status()
+            tous.extend(lire_flux(r.content, url))
+        except Exception as exc:  # une source en panne ne doit pas bloquer les autres
+            log.warning("Source ignorée %s : %s", url, exc)
+    return filtrer(tous, maintenant)
+
+
+def client_http() -> httpx.Client:
+    return httpx.Client(timeout=20, follow_redirects=True, headers={"User-Agent": UA})

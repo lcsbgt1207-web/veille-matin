@@ -1,0 +1,18 @@
+# Service de génération : lit les flux, résume, écrit les pages dans le volume « site ».
+FROM python:3.13-slim
+
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TZ=Europe/Paris \
+    VEILLE_CONFIG=/app/config.yml VEILLE_SORTIE=/site
+WORKDIR /app
+
+# requirements.lock : pip-compile --generate-hashes --strip-extras --output-file=requirements.lock requirements.txt
+COPY requirements.lock .
+RUN pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.lock
+
+COPY veille/ veille/
+COPY config.yml .
+
+RUN useradd --create-home --uid 10001 appuser && mkdir -p /site && chown 10001:10001 /site
+USER appuser
+
+CMD ["python", "-m", "veille.main"]

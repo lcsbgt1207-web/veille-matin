@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Veille du matin · {{ personne.nom }}</title>
+<style>{% include "_style.css.j2" %}</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<main>
+<header class="glass rise">
+  <h1>Bonjour {{ personne.nom }}</h1>
+  <p class="date">{{ date_longue }} · {{ minutes }} min de lecture</p>
+  <div class="days">{% for nom, lien, actif in onglets %}<a href="{{ lien }}"{% if actif %} class="on" aria-current="page"{% endif %}>{{ nom }}</a>{% endfor %}</div>
+</header>
+<nav class="glass" id="nav">
+{%- for b in blocs %}<a href="#{{ b.theme.id }}" style="--c:{{ b.theme.couleur }}">{{ b.theme.nom }}</a>{% endfor %}
+{%- if sorties %}<a href="#paris" style="--c:#ffcf6e">Sorties</a>{% endif -%}
+</nav>
+{% for b in blocs %}
+<section class="topic glass rise" id="{{ b.theme.id }}" style="--c:{{ b.theme.couleur }};animation-delay:{{ [loop.index, 4]|min * 90 }}ms">
+  <div class="tint" style="background:linear-gradient(180deg,{{ b.theme.couleur }}4d,{{ b.theme.couleur }}00)"></div>
+  <h2>{{ b.theme.nom }} <span class="tag">{{ b.resume.points|length }} infos</span></h2>
+  {% if b.resume.points %}
+  <ul>{% for p in b.resume.points %}<li>{{ p.texte }} <a href="{{ p.lien }}" rel="noopener noreferrer">{{ p.source }}&nbsp;↗</a></li>{% endfor %}</ul>
+  {% if not b.resume.par_ia %}<p class="note">Résumé IA indisponible ce matin : voici les titres.</p>{% endif %}
+  {% else %}<p class="vide">Rien de neuf depuis hier.</p>{% endif %}
+</section>
+{% endfor %}
+{% if sorties %}
+{% for cle, titre, plage, classe, couleur in [("weekend", "Ce week-end à Paris", "ven. 18 h → dim.", "we", "#ffcf6e"), ("semaine", "Cette semaine à Paris", "7 jours", "", "#f29e7c")] %}
+<section class="topic glass rise {{ classe }}" id="{{ 'paris' if cle == 'weekend' else 'semaine' }}" style="--c:{{ couleur }}">
+  <div class="tint" style="background:linear-gradient(180deg,{{ couleur }}4d,{{ couleur }}00)"></div>
+  <h2>{{ titre }} <span class="tag">{{ plage }}</span></h2>
+  {% for s in sorties[cle] %}<div class="ev"><b>{{ s.quand }}</b><div>{% if s.lien %}<a href="{{ s.lien }}" rel="noopener noreferrer">{{ s.titre }}</a>{% else %}{{ s.titre }}{% endif %}<br><span>{{ s.prix }}{% if s.lieu %} · {{ s.lieu }}{% endif %}</span></div></div>
+  {% else %}<p class="vide">Aucune sortie trouvée.</p>{% endfor %}
+</section>
+{% endfor %}
+{% endif %}
+<footer>Généré à {{ genere_a }} sur omen · sorties : open data Ville de Paris (ODbL)</footer>
+</main>
+<script>
+(function(){
+  if(!('IntersectionObserver' in window))return;
+  var nav=document.getElementById('nav'),liens=[].slice.call(nav.querySelectorAll('a'));
+  var spy=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;
+    liens.forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id)});
+    var on=nav.querySelector('.on');if(on&&nav.scrollTo)nav.scrollTo({left:on.offsetLeft-12,behavior:'smooth'});
+  })},{rootMargin:'-40% 0px -55% 0px'});
+  [].forEach.call(document.querySelectorAll('.topic'),function(s){spy.observe(s)});
+})();
+</script>
+</body>
+</html>
