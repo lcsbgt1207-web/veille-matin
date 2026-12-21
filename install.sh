@@ -10,7 +10,10 @@ REPO="https://github.com/lcsbgt1207-web/veille-matin"
 PORT_TAILSCALE="${VEILLE_PORT_TAILSCALE:-8443}"
 
 say() { printf '\n==> %s\n' "$*"; }
-need() { command -v "$1" >/dev/null 2>&1 || { echo "Il manque « $1 » sur omen." >&2; exit 1; }; }
+need() {
+  local outil="$1"
+  command -v "$outil" >/dev/null 2>&1 || { echo "Il manque « $outil » sur omen." >&2; exit 1; }
+}
 need git; need docker
 
 say "Récupération du code dans $DIR"
