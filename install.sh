@@ -25,14 +25,22 @@ fi
 cd "$DIR"
 
 say "Clé Gemini"
-if [[ -s .env.docker ]] && grep -q '^GEMINI_API_KEY=.\+' .env.docker; then
+# Une clé ne contient ni espace ni ponctuation de commande : on refuse le reste
+# (par exemple la commande d'installation restée dans le presse-papiers).
+FORMAT_CLE='^[A-Za-z0-9._-]{30,70}$'
+if [[ -f .env.docker ]] && sed -n 's/^GEMINI_API_KEY=//p' .env.docker | grep -Eq "$FORMAT_CLE"; then
   echo "Clé déjà en place (.env.docker), je la garde."
 else
   echo "Crée une clé sur https://aistudio.google.com/apikey (sans carte bancaire)."
-  echo "Colle-la ci-dessous : elle ne s'affiche pas. Entrée vide = titres seulement, sans résumé IA."
-  # La saisie se fait sur le terminal même quand le script est lancé par « curl | bash ».
-  read -rsp "Clé Gemini : " KEY < /dev/tty || KEY=""
-  echo
+  echo "Copie-la MAINTENANT, puis colle-la ci-dessous : elle ne s'affiche pas."
+  echo "Entrée vide = titres seulement, sans résumé IA."
+  while true; do
+    # La saisie se fait sur le terminal même quand le script est lancé par « curl | bash ».
+    read -rsp "Clé Gemini : " KEY < /dev/tty || KEY=""
+    echo
+    if [[ -z "$KEY" || "$KEY" =~ $FORMAT_CLE ]]; then break; fi
+    echo "Ceci ne ressemble pas à une clé (${#KEY} caractères). Recopie la clé et recommence."
+  done
   umask 077
   printf 'GEMINI_API_KEY=%s\n' "$KEY" > .env.docker
   unset KEY
