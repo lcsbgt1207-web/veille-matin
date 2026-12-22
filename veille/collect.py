@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from html import unescape
+from itertools import zip_longest
 
 import feedparser
 import httpx
@@ -57,8 +58,22 @@ def lire_flux(contenu: bytes, url: str) -> list[Article]:
     return articles
 
 
+def _repartir(articles: list[Article], maximum: int) -> list[Article]:
+    """Limite à `maximum` en servant les sources à tour de rôle, la plus fraîche d'abord.
+
+    Sans ce partage, une source bavarde (Reddit) prend toutes les places et une
+    alerte du CERT-FR publiée la veille au soir disparaît.
+    """
+    files: dict[str, list[Article]] = {}
+    for a in articles:
+        files.setdefault(a.source, []).append(a)
+    tours = zip_longest(*files.values())
+    choisis = [a for tour in tours for a in tour if a is not None][:maximum]
+    return sorted(choisis, key=lambda a: a.date, reverse=True)
+
+
 def filtrer(articles: list[Article], maintenant: datetime, heures: int = 24, maximum: int = 25) -> list[Article]:
-    """Garde les articles récents, retire les doublons (même titre), du plus récent au plus ancien."""
+    """Garde les articles récents, sans doublons (même titre), du plus récent au plus ancien."""
     limite = maintenant - timedelta(hours=heures)
     vus, garde = set(), []
     for a in sorted(articles, key=lambda a: a.date, reverse=True):
@@ -69,7 +84,7 @@ def filtrer(articles: list[Article], maintenant: datetime, heures: int = 24, max
             continue
         vus.add(cle)
         garde.append(a)
-    return garde[:maximum]
+    return _repartir(garde, maximum)
 
 
 def collecter(sources: list[str], maintenant: datetime, client: httpx.Client) -> list[Article]:

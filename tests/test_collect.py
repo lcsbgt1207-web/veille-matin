@@ -37,3 +37,11 @@ def test_lit_un_flux_rss():
     assert arts[0].titre == "Titre & test"
     assert arts[0].source == "Mon flux"
     assert arts[0].extrait == "Extrait"
+
+
+def test_une_source_bavarde_ne_cache_pas_une_alerte_plus_ancienne():
+    bavarde = [Article(f"Post {i}", f"https://r.fr/{i}", "Reddit", MAINTENANT - timedelta(minutes=i)) for i in range(40)]
+    alerte = Article("Alerte CERT-FR", "https://c.fr/1", "CERT-FR", MAINTENANT - timedelta(hours=14))
+    garde = filtrer([*bavarde, alerte], MAINTENANT)
+    assert len(garde) == 25
+    assert alerte in garde

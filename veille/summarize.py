@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from dataclasses import dataclass
 
 import httpx
@@ -15,6 +16,7 @@ import httpx
 from .collect import Article
 
 log = logging.getLogger(__name__)
+PAUSES = (5, 20)  # secondes avant le 2e puis le 3e essai
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent"
 
 CONSIGNE = """Tu rédiges la revue de presse matinale d'un lecteur, en français, pour le thème « {theme} ».
@@ -38,8 +40,13 @@ class Resume:
     par_ia: bool
 
 
+def _donnee(texte: str) -> str:
+    """Neutralise les chevrons : un article ne doit pas pouvoir fermer la balise <articles>."""
+    return texte.replace("<", "‹").replace(">", "›")
+
+
 def _prompt(theme: str, articles: list[Article]) -> str:
-    lignes = [f"[{i}] {a.source} | {a.titre} | {a.extrait[:300]}" for i, a in enumerate(articles)]
+    lignes = [_donnee(f"[{i}] {a.source} | {a.titre} | {a.extrait[:300]}") for i, a in enumerate(articles)]
     return CONSIGNE.format(theme=theme) + "\n<articles>\n" + "\n".join(lignes) + "\n</articles>"
 
 
@@ -61,6 +68,23 @@ def analyser(reponse: dict, articles: list[Article]) -> list[Point]:
     return points
 
 
+def _appeler(corps: dict, cle_api: str, modele: str, client: httpx.Client) -> dict:
+    """Appelle Gemini ; réessaie si la panne est passagère (réseau, quota, erreur serveur)."""
+    for pause in (*PAUSES, None):
+        try:
+            r = client.post(URL.format(modele=modele), json=corps, headers={"x-goog-api-key": cle_api}, timeout=90)
+            r.raise_for_status()
+            return r.json()
+        except (httpx.TransportError, httpx.HTTPStatusError) as exc:
+            code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            passager = code is None or code == 429 or code >= 500
+            if pause is None or not passager:
+                raise
+            log.info("Gemini : %s, nouvel essai dans %s s", code or type(exc).__name__, pause)
+            time.sleep(pause)
+    raise AssertionError("inatteignable")
+
+
 def resumer(theme: str, articles: list[Article], cle_api: str | None, modele: str, client: httpx.Client) -> Resume:
     if not articles:
         return Resume([], par_ia=False)
@@ -71,9 +95,7 @@ def resumer(theme: str, articles: list[Article], cle_api: str | None, modele: st
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3},
     }
     try:
-        r = client.post(URL.format(modele=modele), json=corps, headers={"x-goog-api-key": cle_api}, timeout=90)
-        r.raise_for_status()
-        return Resume(analyser(r.json(), articles), par_ia=True)
+        return Resume(analyser(_appeler(corps, cle_api, modele, client), articles), par_ia=True)
     except Exception as exc:
         # Ne jamais journaliser la requête : l'en-tête contient la clé.
         log.warning("Gemini indisponible pour « %s » (%s), repli sur les titres", theme, type(exc).__name__)
