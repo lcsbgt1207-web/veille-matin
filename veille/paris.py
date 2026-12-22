@@ -78,6 +78,24 @@ def occurrences_a_venir(occurrences: str | None, apres: datetime, tz: ZoneInfo) 
     return sorted(a_venir)
 
 
+def _prix(r: dict) -> str:
+    if (r.get("price_type") or "").strip().lower().startswith("gratuit"):
+        return "Gratuit"
+    return _court(r.get("price_detail")) or "Payant"
+
+
+def _lien(r: dict) -> str:
+    lien = r.get("url") or r.get("access_link") or ""
+    return lien if lien.startswith("https://") else ""
+
+
+def _texte_recherche(r: dict, titre: str) -> str:
+    tags = r.get("qfap_tags") or r.get("tags") or ""
+    if isinstance(tags, list):
+        tags = " ".join(map(str, tags))
+    return f"{titre} {tags} {r.get('lead_text') or ''}".lower()
+
+
 def depuis_enregistrement(r: dict, maintenant: datetime) -> list[Sortie]:
     """Une sortie par date à venir : un concert mardi ET samedi compte pour la semaine et le week-end."""
     tz = maintenant.tzinfo
@@ -88,16 +106,8 @@ def depuis_enregistrement(r: dict, maintenant: datetime) -> list[Sortie]:
         dates = [(debut, fin)] if debut and fin and fin >= maintenant else []
     if not titre or not dates:
         return []
-    prix_type = (r.get("price_type") or "").strip().lower()
-    prix = "Gratuit" if prix_type.startswith("gratuit") else (_court(r.get("price_detail")) or "Payant")
-    lien = r.get("url") or r.get("access_link") or ""
-    if not lien.startswith("https://"):
-        lien = ""
-    tags = r.get("qfap_tags") or r.get("tags") or ""
-    if isinstance(tags, list):
-        tags = " ".join(map(str, tags))
     lieu = (r.get("address_name") or "").strip()[:80]
-    recherche = f"{titre} {tags} {r.get('lead_text') or ''}".lower()
+    prix, lien, recherche = _prix(r), _lien(r), _texte_recherche(r, titre)
     sorties = []
     for debut, fin in dates:
         if fin - debut > timedelta(days=1):  # expo longue : on l'affiche à partir d'aujourd'hui
