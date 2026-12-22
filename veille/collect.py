@@ -28,7 +28,17 @@ class Article:
 
 def _nettoyer(texte: str, limite: int = 400) -> str:
     t = re.sub(r"\s+", " ", unescape(BALISES.sub(" ", texte or ""))).strip()
-    return t[:limite]
+    return couper(t, limite)
+
+
+def couper(t: str, limite: int) -> str:
+    """Raccourcit à la fin d'un mot : un mot tronqué peut se retrouver tel quel dans le résumé."""
+    if len(t) <= limite:
+        return t
+    debut = t[: limite - 1]
+    if not t[limite - 1].isspace() and " " in debut:
+        debut = debut.rsplit(" ", 1)[0]
+    return debut.rstrip() + "…"
 
 
 def _cle(a: Article) -> str:

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from .collect import Article
+from .collect import Article, couper
 
 log = logging.getLogger(__name__)
 # Modèle plus léger, essayé quand le modèle principal est surchargé.
@@ -48,7 +48,7 @@ def _donnee(texte: str) -> str:
 
 
 def _prompt(theme: str, articles: list[Article]) -> str:
-    lignes = [_donnee(f"[{i}] {a.source} | {a.titre} | {a.extrait[:300]}") for i, a in enumerate(articles)]
+    lignes = [_donnee(f"[{i}] {a.source} | {a.titre} | {couper(a.extrait, 300)}") for i, a in enumerate(articles)]
     return CONSIGNE.format(theme=theme) + "\n<articles>\n" + "\n".join(lignes) + "\n</articles>"
 
 
