@@ -16,6 +16,8 @@ import httpx
 from .collect import Article
 
 log = logging.getLogger(__name__)
+# Modèle plus léger, essayé quand le modèle principal est surchargé.
+MODELE_SECOURS = "gemini-flash-lite-latest"
 PAUSES = (5, 20)  # secondes avant le 2e puis le 3e essai
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent"
 
@@ -68,6 +70,14 @@ def analyser(reponse: dict, articles: list[Article]) -> list[Point]:
     return points
 
 
+def _passagere(exc: Exception) -> bool:
+    """Panne côté Google ou réseau (et non une clé ou une demande refusée)."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        return code == 429 or code >= 500
+    return isinstance(exc, httpx.TransportError)
+
+
 def _appeler(corps: dict, cle_api: str, modele: str, client: httpx.Client) -> dict:
     """Appelle Gemini ; réessaie si la panne est passagère (réseau, quota, erreur serveur)."""
     for pause in (*PAUSES, None):
@@ -77,8 +87,7 @@ def _appeler(corps: dict, cle_api: str, modele: str, client: httpx.Client) -> di
             return r.json()
         except (httpx.TransportError, httpx.HTTPStatusError) as exc:
             code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
-            passager = code is None or code == 429 or code >= 500
-            if pause is None or not passager:
+            if pause is None or not _passagere(exc):
                 raise
             log.info("Gemini : %s, nouvel essai dans %s s", code or type(exc).__name__, pause)
             time.sleep(pause)
@@ -94,9 +103,13 @@ def resumer(theme: str, articles: list[Article], cle_api: str | None, modele: st
         "contents": [{"role": "user", "parts": [{"text": _prompt(theme, articles)}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3},
     }
-    try:
-        return Resume(analyser(_appeler(corps, cle_api, modele, client), articles), par_ia=True)
-    except Exception as exc:
-        # Ne jamais journaliser la requête : l'en-tête contient la clé.
-        log.warning("Gemini indisponible pour « %s » (%s), repli sur les titres", theme, type(exc).__name__)
-        return repli(articles)
+    for essai in dict.fromkeys((modele, MODELE_SECOURS)):
+        try:
+            return Resume(analyser(_appeler(corps, cle_api, essai, client), articles), par_ia=True)
+        except Exception as exc:
+            # Ne jamais journaliser la requête : l'en-tête contient la clé.
+            log.warning("Gemini (%s) indisponible pour « %s » (%s)", essai, theme, type(exc).__name__)
+            if not _passagere(exc):
+                break
+    log.warning("Repli sur les titres pour « %s »", theme)
+    return repli(articles)

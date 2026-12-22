@@ -86,3 +86,14 @@ def test_cle_refusee_ne_reessaie_pas(pauses):
     r = resumer("IA", ARTS, "cle", "m", client(lambda req: httpx.Response(403)))
     assert not r.par_ia
     assert pauses == []
+
+
+def test_modele_de_secours_si_le_principal_est_surcharge():
+    rep = {"candidates": [{"content": {"parts": [{"text": '{"points": [{"texte": "ok", "article": 0}]}'}]}}]}
+
+    def handler(req):
+        return httpx.Response(200, json=rep) if "flash-lite" in str(req.url) else httpx.Response(503)
+
+    r = resumer("IA", ARTS, "cle", "m", client(handler))
+    assert r.par_ia
+    assert r.points[0].texte == "ok"
