@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, time
+from html import unescape
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -16,6 +18,7 @@ import httpx
 log = logging.getLogger(__name__)
 API = "https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/que-faire-a-paris-/records"
 PAR_PAGE = 100   # maximum accepté par l'API
+DATES_PONCTUEL = 2  # au-delà de 2 dates en 7 jours, c'est une expo ou un spectacle à l'affiche
 PAGES_MAX = 50   # garde-fou : 5 000 événements
 JOURS = ["Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim."]
 
@@ -55,10 +58,11 @@ def _dt(valeur: str | None, tz: ZoneInfo) -> datetime | None:
     if not valeur:
         return None
     try:
-        d = datetime.fromisoformat(valeur.replace("Z", "+00:00"))
+        # L'open data écrit l'heure de Paris avec un décalage faux (« 10:15+02:00 » en décembre,
+        # « +00:00 » dans date_start) : on garde l'heure écrite et on ignore le décalage.
+        return datetime.fromisoformat(valeur).replace(tzinfo=tz)
     except ValueError:
         return None
-    return d.astimezone(tz) if d.tzinfo else d.replace(tzinfo=tz)
 
 
 def occurrences_a_venir(occurrences: str | None, apres: datetime, tz: ZoneInfo) -> list[tuple[datetime, datetime]]:
@@ -103,7 +107,7 @@ def depuis_enregistrement(r: dict, maintenant: datetime) -> list[Sortie]:
 
 
 def _court(texte: str | None) -> str:
-    t = re.sub(r"<[^>]+>", " ", texte or "")
+    t = unescape(re.sub(r"<[^>]+>", " ", texte or ""))
     t = re.sub(r"\s+", " ", t).strip()
     return t[:40]
 
@@ -116,19 +120,32 @@ def _sans_doublons(sorties: list[Sortie]) -> list[Sortie]:
     return list(uniques.values())
 
 
+def _melanger(sorties: list[Sortie], ponctuel, score, maximum: int) -> list[Sortie]:
+    """Réserve la moitié des places aux rendez-vous ponctuels, sinon les expos prennent tout."""
+    triees = sorted(sorties, key=score)
+    reserves = [s for s in triees if ponctuel(s)][: (maximum + 1) // 2]
+    reste = [s for s in triees if s not in reserves and not ponctuel(s)]
+    complement = [s for s in triees if s not in reserves and ponctuel(s)]
+    return sorted((reserves + reste + complement)[:maximum], key=lambda s: s.debut)
+
+
 def choisir(sorties: list[Sortie], maintenant: datetime, interets: str, maximum: int = 6) -> tuple[list[Sortie], list[Sortie]]:
-    mots = [m.strip().lower() for m in interets.split(",") if m.strip()]
-
-    def score(s: Sortie) -> tuple:
-        pertinence = sum(1 for m in mots if m in s.texte_recherche)
-        ponctuel = s.fin - s.debut <= timedelta(days=1)
-        return (-pertinence, not ponctuel, s.debut)
-
+    # Mots entiers (pluriel accepté) : « bar » ne doit pas faire remonter « Bartholdi ».
+    mots = [re.compile(rf"\b{re.escape(m.strip().lower())}s?\b") for m in interets.split(",") if m.strip()]
     horizon = maintenant + timedelta(days=7)
     proches = [s for s in sorties if s.debut <= horizon and s.fin >= maintenant]
-    we = sorted(_sans_doublons([s for s in proches if dans_weekend(s, maintenant)]), key=score)[:maximum]
-    semaine = sorted(_sans_doublons([s for s in proches if not dans_weekend(s, maintenant)]), key=score)[:maximum]
-    return sorted(we, key=lambda s: s.debut), sorted(semaine, key=lambda s: s.debut)
+    nb_dates = Counter(s.titre.lower() for s in proches)
+
+    def score(s: Sortie) -> tuple:
+        return (-sum(1 for m in mots if m.search(s.texte_recherche)), s.debut)
+
+    def ponctuel(s: Sortie) -> bool:
+        return s.fin - s.debut <= timedelta(days=1) and nb_dates[s.titre.lower()] <= DATES_PONCTUEL
+
+    we = _melanger(_sans_doublons([s for s in proches if dans_weekend(s, maintenant)]), ponctuel, score, maximum)
+    deja_vues = {s.titre.lower() for s in we if not ponctuel(s)}  # une expo n'est pas répétée dans la semaine
+    semaine = [s for s in proches if not dans_weekend(s, maintenant) and s.titre.lower() not in deja_vues]
+    return we, _melanger(_sans_doublons(semaine), ponctuel, score, maximum)
 
 
 def recuperer(maintenant: datetime, client: httpx.Client) -> list[Sortie]:

@@ -91,3 +91,26 @@ def test_les_expos_en_cours_ne_cachent_pas_le_concert_du_samedi():
 
 def test_une_page_en_panne_garde_les_precedentes():
     assert len(recuperer(LUNDI, _api_paris(EXPOS, panne_a_partir_de=100))) == 100
+
+
+def test_heure_ecrite_gardee_malgre_un_decalage_faux():
+    # Cas réel du 22/12/2026 : la fiche annonce « 10h15 à 12h15 ».
+    r = {"title": "Stage", "occurrences": "2026-12-22T10:15:00+02:00_2026-12-22T12:15:00+02:00"}
+    [x] = depuis_enregistrement(r, LUNDI)
+    assert x.quand == "Mar. 10 h 15"
+
+
+def test_expos_quotidiennes_ne_prennent_ni_toutes_les_places_ni_les_deux_blocs():
+    expos = [s(f"Expo exposition musée {i}", datetime(2026, 12, j, 10, tzinfo=TZ), datetime(2026, 12, j, 18, tzinfo=TZ))
+             for i in range(8) for j in range(21, 28)]
+    sam = datetime(2026, 12, 26, 20, 0, tzinfo=TZ)
+    we, sem = choisir([*expos, s("Concert", sam, sam.replace(hour=23))], LUNDI, "expo, exposition, musée, concert")
+    assert "Concert" in [x.titre for x in we]
+    assert not {x.titre for x in we} & {x.titre for x in sem}
+
+
+def test_interet_en_mot_entier():
+    mar = datetime(2026, 12, 22, 9, 0, tzinfo=TZ)
+    soir = mar.replace(hour=20)
+    sorties = [s("Bartholdi", mar, mar.replace(hour=11)), s("Soirée bars", soir, soir.replace(hour=23))]
+    assert [x.titre for x in choisir(sorties, LUNDI, "bar", maximum=1)[1]] == ["Soirée bars"]
