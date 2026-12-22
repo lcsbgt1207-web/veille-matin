@@ -23,7 +23,6 @@ personnes:
           - https://www.bleepingcomputer.com/feed/
           - https://feeds.feedburner.com/TheHackersNews
           - https://www.zataz.com/feed/
-          - https://www.reddit.com/r/netsec/.rss
       ia:
         nom: IA
         couleur: "#f2c46d"
@@ -37,7 +36,7 @@ personnes:
         sources:
           - https://www.francetvinfo.fr/politique.rss
           - https://www.lemonde.fr/politique/rss_full.xml
-          - https://www.publicsenat.fr/rss.xml
+          - https://www.publicsenat.fr/feed
       animation-japonaise:
         nom: Animation japonaise
         couleur: "#ff9eb0"

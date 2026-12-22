@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from veille import summarize
-from veille.collect import Article, lire_flux
+from veille.collect import Article, couper, lire_flux
 from veille.summarize import resumer
 
 ARTS = [Article(f"Titre {i}", f"https://ex.fr/{i}", "Ex", datetime(2026, 12, 21, tzinfo=timezone.utc)) for i in range(3)]
@@ -97,3 +97,9 @@ def test_modele_de_secours_si_le_principal_est_surcharge():
     r = resumer("IA", ARTS, "cle", "m", client(handler))
     assert r.par_ia
     assert r.points[0].texte == "ok"
+
+
+def test_les_extraits_sont_coupes_a_la_fin_d_un_mot():
+    assert couper("court", 10) == "court"
+    assert couper("un vide sécuritaire", 14) == "un vide…"
+    assert couper("un vide sécuritaire", 9) == "un vide…"
