@@ -97,8 +97,13 @@ def filtrer(articles: list[Article], maintenant: datetime, heures: int = 24, max
     return _repartir(garde, maximum)
 
 
+class SourcesInjoignables(Exception):
+    """Aucune source d'un thème n'a répondu : sans doute une coupure réseau."""
+
+
 def collecter(sources: list[str], maintenant: datetime, client: httpx.Client) -> list[Article]:
     tous: list[Article] = []
+    pannes = 0
     for url in sources:
         try:
             r = client.get(url)
@@ -106,6 +111,9 @@ def collecter(sources: list[str], maintenant: datetime, client: httpx.Client) ->
             tous.extend(lire_flux(r.content, url))
         except Exception as exc:  # une source en panne ne doit pas bloquer les autres
             log.warning("Source ignorée %s : %s", url, exc)
+            pannes += 1
+    if sources and pannes == len(sources):
+        raise SourcesInjoignables(f"aucune des {pannes} sources ne répond")
     return filtrer(tous, maintenant)
 
 
