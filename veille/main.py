@@ -14,6 +14,7 @@ from .chemins import sur
 from .config import charger
 
 log = logging.getLogger("veille")
+ATTENTE_RESEAU = 600  # secondes avant de réessayer quand les sources ne répondent pas
 
 
 def generer(config_path: Path, sortie: Path, maintenant: datetime | None = None) -> None:
@@ -63,8 +64,15 @@ def boucle(config_path: Path, sortie: Path) -> None:
 
 
 def _essayer(config_path: Path, sortie: Path) -> None:
+    """Génère ; tant que le réseau manque, réessaie au lieu d'écrire une page vide."""
     try:
-        generer(config_path, sortie)
+        while True:
+            try:
+                generer(config_path, sortie)
+                return
+            except collect.SourcesInjoignables as exc:
+                log.warning("Génération reportée (%s), nouvel essai dans %d min", exc, ATTENTE_RESEAU // 60)
+                time.sleep(ATTENTE_RESEAU)
     except Exception:
         log.exception("Génération échouée, nouvel essai à la prochaine échéance")
 
