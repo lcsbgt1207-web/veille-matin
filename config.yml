@@ -29,7 +29,8 @@ personnes:
         sources:
           - https://huggingface.co/blog/feed.xml
           - https://openai.com/news/rss.xml
-          - https://www.reddit.com/r/LocalLLaMA/.rss
+          - https://the-decoder.com/feed/
+          - https://techcrunch.com/category/artificial-intelligence/feed/
       politique:
         nom: Politique
         couleur: "#e8a0b4"
@@ -43,7 +44,7 @@ personnes:
         sources:
           - https://www.animenewsnetwork.com/all/rss.xml
           - https://www.crunchyroll.com/news/rss
-          - https://www.reddit.com/r/anime/.rss
+          - https://adala-news.fr/feed/
 
   alexis:
     nom: Alexis
