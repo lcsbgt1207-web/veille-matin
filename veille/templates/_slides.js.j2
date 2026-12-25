@@ -1,0 +1,71 @@
+(function(){
+  var pager=document.getElementById('pager'),nav=document.getElementById('nav'),pill=document.getElementById('pill'),
+      ambiance=document.getElementById('ambiance'),prev=document.getElementById('prev'),next=document.getElementById('next');
+  var slides=[].slice.call(pager.children),tabs=[].slice.call(nav.querySelectorAll('a')),n=slides.length;
+  if(!n)return;
+  var calme=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var actif=-1,attente=false,vol=0;
+
+  function position(){return pager.scrollLeft/(pager.clientWidth||1)}
+
+  function dessiner(){
+    attente=false;
+    var pos=Math.max(0,Math.min(n-1,position())),i=Math.floor(pos),j=Math.min(n-1,i+1),t=pos-i;
+    // Pastille liquide : le bord avant part en premier, l'arrière suit, puis elle se reforme.
+    var a=tabs[i],b=tabs[j];
+    var gauche=a.offsetLeft+(b.offsetLeft-a.offsetLeft)*t*t;
+    var da=a.offsetLeft+a.offsetWidth,db=b.offsetLeft+b.offsetWidth;
+    var droite=da+(db-da)*(1-(1-t)*(1-t));
+    pill.style.width=(droite-gauche)+'px';
+    pill.style.transform='translateX('+gauche+'px) scaleY('+(1-Math.sin(t*Math.PI)*.18)+')';
+    if(!calme)slides.forEach(function(s,k){
+      var d=k-pos;if(Math.abs(d)>1.2)return;
+      var w=s.firstElementChild;
+      w.style.transform='perspective(900px) rotateY('+(-14*d)+'deg) scale('+(1-Math.min(1,Math.abs(d))*.1)+')';
+      // Chaque tuile suit avec un léger retard.
+      [].forEach.call(w.children,function(c,m){c.style.transform='translateX('+(d*Math.min(m,6)*22)+'px)'});
+    });
+    document.documentElement.style.setProperty('--glisse',(-pos*26)+'px');
+    var k=Math.round(pos);
+    if(k!==actif){
+      actif=k;
+      tabs.forEach(function(x,m){x.classList.toggle('on',m===k);if(m===k)x.setAttribute('aria-current','true');else x.removeAttribute('aria-current')});
+      slides.forEach(function(x,m){x.classList.toggle('vue',m===k)});
+      var on=tabs[k];
+      pill.style.backgroundColor=on.style.getPropertyValue('--c');
+      ambiance.style.backgroundColor=on.style.getPropertyValue('--c');
+      nav.scrollLeft=on.offsetLeft-(nav.clientWidth-on.offsetWidth)/2;
+      prev.disabled=k===0;next.disabled=k===n-1;
+    }
+  }
+  function demander(){if(!attente){attente=true;requestAnimationFrame(dessiner)}}
+
+  function aller(k){
+    k=Math.max(0,Math.min(n-1,k));
+    var de=pager.scrollLeft,vers=k*pager.clientWidth,debut=null,id=++vol;
+    if(calme){pager.scrollLeft=vers;return}
+    pager.style.scrollSnapType='none';
+    requestAnimationFrame(function pas(ms){
+      if(id!==vol)return;
+      if(debut===null)debut=ms;
+      var x=Math.min(1,(ms-debut)/620),e=x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+      pager.scrollLeft=de+(vers-de)*e;
+      if(x<1)requestAnimationFrame(pas);else pager.style.scrollSnapType='';
+    });
+  }
+  function arreter(){vol++;pager.style.scrollSnapType=''}
+
+  pager.addEventListener('scroll',demander,{passive:true});
+  pager.addEventListener('touchstart',arreter,{passive:true});
+  pager.addEventListener('wheel',arreter,{passive:true});
+  window.addEventListener('resize',function(){pager.scrollLeft=Math.max(0,actif)*pager.clientWidth;demander()});
+  tabs.forEach(function(a,k){a.addEventListener('click',function(e){e.preventDefault();aller(k)})});
+  prev.addEventListener('click',function(){aller(actif-1)});
+  next.addEventListener('click',function(){aller(actif+1)});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight')aller(actif+1);else if(e.key==='ArrowLeft')aller(actif-1);
+  });
+  var depart=slides.map(function(s){return '#'+s.id}).indexOf(location.hash);
+  if(depart>0)pager.scrollLeft=depart*pager.clientWidth;
+  dessiner();
+})();
